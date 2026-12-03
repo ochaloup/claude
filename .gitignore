@@ -1,0 +1,12 @@
+settings.json
+settings.json.*
+synced/
+.trash
+__pycache__/
+__pycache__/*
+skills/ops-infra-new-service
+skills/code-review/lessons/waypoint.txt
+skills/code-review/lessons/tx-router.txt
+skills/code-review/lessons/smart-wallet.txt
+skills/code-review/lessons/manifold.txt
+skills/code-review/lessons/marinade-web.txt
