@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Review this branch's changes against a base ref using git diff. Runs lean by default — your own analysis plus a parallel codex review, verified inline. When the PR or branch names a Notion task (GEN-<n>), checks the whole PR against the task's requirements and acceptance criteria, in both directions. A parallel agent states the whole PR's Problem / Core change / Goal (pr-description format), its design impact (design-impact skill) and an ASCII diagram (show-me skill); --summary drops the diagram. A second agent then judges from the base code whether the problem is real and whether a smaller fix would reach the same goal, reported as an `Approach fit` verdict. Heavier engines (an inline multi-agent review workflow, the topology-review skill) are opt-in via --deep / --topology / max. Assigns round-scoped IDs, persists the report through the save-plan skill, and ends with a summary table. Use when the user runs /code-review, or when the pr-review-followup skill needs a review scoped to new changes.
+description: Review this branch's changes against a base ref using git diff. Runs lean by default — your own analysis plus a parallel codex review, verified inline. When the PR or branch names a Notion task (GEN-<n>), checks the whole PR against the task's requirements and acceptance criteria, in both directions. A parallel agent states the whole PR's Problem / Core change / Goal (pr-description format), its design impact (design-impact skill) and an ASCII diagram (show-me skill); --summary drops the diagram. A second agent then judges from the base code whether the problem is real and whether a smaller fix would reach the same goal, reported as an `Approach fit` verdict. A third agent checks the code against the Goal, the PR body and the READMEs: does it do what they claim, safely, on every corner case. Heavier engines (an inline multi-agent review workflow, the topology-review skill) are opt-in via --deep / --topology / max. Assigns round-scoped IDs, persists the report through the save-plan skill, and ends with a summary table. Use when the user runs /code-review, or when the pr-review-followup skill needs a review scoped to new changes.
 when_to_use: reviewing branch/uncommitted work against a base ref; for reviewer feedback on an open PR use pr-review instead
 argument-hint: "[--base <ref>] [--deep] [--topology] [max] [--summary]"
 ---
@@ -283,6 +283,55 @@ Each finding carries its level into the report and table. A correction replaces 
 claim or failure scenario it contradicts, everywhere the finding is written. The
 restated `Approach fit` line replaces the first one. Agent unavailable → level
 `not judged` on every finding.
+
+## Goal check — always, after the description
+
+The approach check asks whether this is the right code. This asks whether the code
+does what the PR says it does: every claim met, on every input, without harm on the way.
+It is judged against the stated intent, not against the diff's own logic, so a cold agent
+runs it.
+
+Start it together with the approach agent, as soon as the description agent returns its
+PR block.
+
+```
+Agent({ subagent_type: "general-purpose", model: "fable",
+        description: "Check code against goal",
+        prompt: "Read-only: no edits, no git state changes, no GitHub writes. Every bash call
+                 is one plain command. The PR's purpose, as a reviewer summarised it:
+                 <PR_BLOCK>
+                 The author's PR body: <PR_BODY or 'none'>
+                 The diff is `git diff <PR_RANGE>`. Run `git diff --name-only <PR_RANGE>`, then
+                 read README*.md at the repo root and in every directory of a changed file and
+                 its parents. Collect the claims: the Goal, each PR-body statement of behaviour,
+                 each README passage on the changed behaviour. Then judge the code, citing
+                 file:line:
+                 1. Coverage — each claim is done by the code, on the path that runs in production.
+                 2. Corner cases — inputs and states where a claim stops holding: empty, zero,
+                    max, null, duplicates, concurrent callers, retry or restart midway, partial
+                    failure, first run with no stored state, data written by the old version.
+                 3. Safety — harm the change can do on the way to its goal: lost or duplicated
+                    data or funds, an action run twice, inconsistent state left on failure,
+                    wider access.
+                 4. Clarity — a reader cannot find where the goal is done: it is spread, named
+                    for something else, or hidden behind a non-obvious invariant with no comment.
+                 5. Drift — a README or PR-body statement the diff makes false, or a behaviour
+                    change an operator needs that no README mentions.
+                 Report only defects tied to a claim. Whether a smaller change exists is out of
+                 scope. Every candidate needs a concrete scenario: the input or state, and the
+                 wrong outcome. Return line 1 exactly: `Goal check: MET|GAPS — <n> candidates,
+                 <one sentence>`. Then one line per candidate: `P<1-3> | <file:line> | <claim
+                 broken> | <scenario> | <suggested fix>`. P1: the Goal fails on a path that
+                 runs, or safety harm. P2: a corner case a real caller reaches. P3: clarity and
+                 drift." })
+```
+
+The `Goal check` line always goes into the report. Each candidate line becomes a
+candidate with engine `goal` and goes through the verification ladder like any other;
+survivors then go through the design re-check.
+
+If the agent is unavailable or errors, write `Goal check: not run (<reason>)` and go on.
+Never fill it in yourself — it would be anchored on your review.
 
 ## Parallel codex review
 
@@ -581,7 +630,7 @@ already verified — keep their verdict and skip them here.
 2. **Verify each remaining candidate inline, in this context** — re-read the
    relevant code and argue against the candidate. Do not spawn verifier subagents;
    you already have the files in context and a subagent would re-read them from
-   cold. **The default path spawns no subagent except the change-description and approach ones.**
+   cold. **The default path spawns no subagent except the change-description, approach and goal ones.**
    Only under `--deep` or
    `max`, and only when there are more than 8 unverified candidates, delegate to at
    most 4 parallel subagents.
@@ -635,6 +684,7 @@ the findings below are worth.
 - Task conformance in one line: `Task GEN-<n>: <m> of <k> asks met, <p> partial,
   <x> missing, <d> divergent, <u> unexplained changes` — or why it was skipped.
 - The `Approach fit:` line, verbatim — the restated one from the design re-check.
+- The `Goal check:` line, verbatim, with the count of its candidates that survived the ladder.
 - If a PR exists, the summary MUST include the PR URL and clickable GitHub links (show directly in console whole link! with whole hash etc, no simplification via some md formatting) to all findings.
 - If no PR exists, use blob permalinks against the branch instead.
 
@@ -658,7 +708,7 @@ After `save-plan` reports the saved file path, print, in this order and nothing 
 
 1. The PR block from the parallel agent, under a `**Changes under review**` heading,
    in the shape shown in the section above. Trim any preamble the agent added.
-   Directly under it, the `Approach fit:` line.
+   Directly under it, the `Approach fit:` and `Goal check:` lines.
 2. The agent's design-impact block, verbatim.
 3. The agent's diagram block, or its `Diagram: none` line, verbatim. Omitted under
    `--summary`.
@@ -691,7 +741,7 @@ Table columns:
 The chapter body is ordered as:
 
 0. **Changes under review** — the agent's parts: PR block, then the `Approach fit:`
-   line with any detail the approach agent returned, design-impact block, and the
+   line with any detail the approach agent returned, the `Goal check:` line, design-impact block, and the
    diagram unless `--summary`.
 1. **Compound review** (first, primary) — your verified findings with the findings
    of whichever other engines ran folded in. Each finding uses its `<ID>` and
@@ -728,7 +778,7 @@ If a trigger fires, end the report with one line naming it:
 If none fires, say `Topology triggers: none` and leave it there. Do not run the
 engine on your own initiative either way.
 
-End with one line naming which engines actually ran, the approach check among them,
+End with one line naming which engines actually ran, the approach and goal checks among them,
 and how many findings each contributed, then `Lessons: <n> loaded from <files>, <m> findings, <s> skipped`. A review that silently lost an engine must not read as a full-fanout
 review. An engine that ran but returned nothing usable is **not** the same as an
 engine that ran clean; state which happened. If a heavier engine was not requested,

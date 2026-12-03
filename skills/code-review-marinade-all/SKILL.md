@@ -170,5 +170,5 @@ Both modes print it right above the `PR:` line, so I learn what the PR is about
 without scrolling up. Reuse what this conversation printed under **Changes under
 review** — from `code-review`, or from `pr-review-followup`, which produces it even with
 no new commits: the PR block (Problem, Core change, Goal, bullets), then the
-`Approach fit:` line. Copy them verbatim; do not rewrite or regenerate them. It is
+`Approach fit:` line, then the `Goal check:` line when one ran. Copy them verbatim; do not rewrite or regenerate them. It is
 never skipped; if neither skill printed it, that is a blocker.

@@ -325,7 +325,7 @@ Prior comments: <N> — <F> fixed, <D> declined, <S> resolved silently, <O> open
 
 ### Changes under review
 
-The PR block and `Approach fit:` line from step 3, verbatim.
+The PR block, the `Approach fit:` line and the `Goal check:` line when one ran, from step 3, verbatim.
 
 ### Prior comments — how each was handled
 
@@ -468,7 +468,7 @@ nothing rather than an empty heading.
 Above that, print the absolute saved-file path from step 8 on its own line.
 
 Above the path, print in this order:
-1. `**Changes under review**`, then the PR block and the `Approach fit:` line, verbatim.
+1. `**Changes under review**`, then the PR block, the `Approach fit:` line and the `Goal check:` line when one ran, verbatim.
 2. `**Prior comments**`, then a table `Comment | Handling | Strategy`, one row per
    step-2a item, WEAK and WRONG rows first. Strategy is the verdict plus its sentence.
 
