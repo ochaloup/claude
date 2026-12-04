@@ -157,7 +157,9 @@ Runs inside a launched tab for a PR I already reviewed and was re-requested on.
    ```
    python3 -c 'import os;exec(open(os.path.expanduser("~/.claude/scripts/gh_reply_threads.py")).read())' <scratch>/replies.json
    ```
-5. Under the followup table print one line per thread, `<ID> | resolved | <reply URL>`,
+5. Print the followup's step-9 findings table, one row per new finding with its ID, even
+   when a step ran lighter than its skill asks; never fold findings into prose bullets.
+   Under the followup table print one line per thread, `<ID> | resolved | <reply URL>`,
    then one per REJECTed decline, `<ID> | left open | <the gate's reason>`, then one
    per WEAK or WRONG row of the followup's **Prior comments**, `<ID> | <handling> |
    <strategy sentence>` — already resolved by the author, so reopening it is my call,

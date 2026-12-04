@@ -434,10 +434,12 @@ Include, in this order:
 
 Table columns:
 
-| ID | Description | Origin | Status / Recommendation |
-|----|-------------|--------|--------------------------|
+| ID | Kind | Description | Origin | Status / Recommendation |
+|----|------|-------------|--------|--------------------------|
 
 - **ID** — e.g. `R2#1-P1`.
+- **Kind** — what the finding is, one word or slug: `correctness`, `dead-code`,
+  `docs`, `test-coverage`, `design`, `nit`, or the code-review category.
 - **Description** — one-line summary (≤ 150 chars).
 - **Origin** — from step 4c: `fix for <prior ID>`, `new`, or `pre-existing`. Keep
   it to that; the pattern (cheaper substitute / incomplete attempt) lives in the MD.
