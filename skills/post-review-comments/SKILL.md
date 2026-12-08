@@ -1,6 +1,6 @@
 ---
 name: post-review-comments
-description: Turn findings from this conversation into pending review comments on a GitHub PR — inline threads anchored to a line, a line range or a whole file, plus a draft review body. Everything lands in an unsubmitted (pending) review that nobody but the author can see, so the user edits the text, drops what they disagree with, and submits it themselves. Never posts a PR-level comment, never submits the review, never creates anything immediately visible.
+description: Turn findings from this conversation into pending review comments on a GitHub PR — inline threads anchored to a line, a line range or a whole file; the review body stays empty. Everything lands in an unsubmitted (pending) review that nobody but the author can see, so the user edits the text, drops what they disagree with, and submits it themselves. Never posts a PR-level comment, never submits the review, never creates anything immediately visible.
 when_to_use: findings are ready to go onto a PR as your own review comments and must stay invisible until the user submits the review themselves; for replying to threads that already exist use answer-existing-review instead
 argument-hint: "[all | <finding-ids…> | <free-text target>] [<pr-url>|<pr-number>|<branch>]"
 ---
@@ -43,8 +43,10 @@ These are banned outright. Not "prefer to avoid" — banned.
 | `deletePullRequestReview` mutation | destroys the user's own pending drafts |
 | `resolveReviewThread` mutation | pending threads have nothing to resolve |
 
-If a finding cannot be anchored to a pending thread, it goes in the review body
-draft or in the chat report. It never becomes a visible comment to get it onto
+**Every finding is a pending thread; the review body stays empty.** GitHub's
+*Finish your review* box does not show a body set through the API, so the user
+sees an empty box and submitting it erases the text. A finding that cannot get a
+thread goes in the chat report. It never becomes a visible comment to get it onto
 the PR.
 
 ## 1. Preconditions
@@ -188,6 +190,10 @@ and confirm it is the code the finding describes. Reports go stale: a finding
 carrying line 214 from three commits ago now points at a blank line. When the
 line has drifted, re-anchor by searching for the symbol the finding names.
 
+**Code outside the diff** (a stale comment in an untouched file the PR made
+wrong): anchor on the diff line or file whose change causes it, and name the
+outside `path:line` in the comment text. No such line → chat report.
+
 If the code the finding describes is not in the PR's commits at all, it cannot
 become a comment. That goes in the chat report as a loose end — never on GitHub,
 and never phrased as "not pushed yet".
@@ -198,8 +204,7 @@ and never phrased as "not pushed yet".
    point.
 2. Retry as `subjectType: FILE` on the same path, with the line number named in
    the comment text.
-3. Give up on the thread, fold the finding into the review body (step 8), and say
-   so in the report.
+3. Give up on the thread and list the finding under `Not posted` in the report.
 
 ## 6. Compose each comment
 
@@ -247,16 +252,16 @@ character; one block per comment; never on a FILE-level thread.
 **No comment text ever passes through the shell.** It carries apostrophes,
 backticks, em-dashes and newlines; a `-f body='…'` argument mangles all of them,
 and so does a `python3 -c '…'` one-liner with the text inlined. Always write the
-text with the **Write tool** first — the review body to `<scratch>/body-0.md`
-(7a), every finding into one `<scratch>/threads.json` payload (7b) — so each
-command itself holds nothing but ASCII ids and paths.
+text with the **Write tool** first — every finding into one
+`<scratch>/threads.json` payload (7b) — so each command itself holds nothing but
+ASCII ids and paths.
 
 ### 7a. Create the pending review — only if none exists
 
-`body-0.md` is the review's own text; step 8 says what goes in it.
+The body is empty; see step 8.
 
 ```bash
-python3 -c 'import json;b=open("<scratch>/body-0.md").read();open("<scratch>/review-create.json","w").write(json.dumps({"query":"mutation($pr:ID!,$oid:GitObjectID!,$body:String!){addPullRequestReview(input:{pullRequestId:$pr,commitOID:$oid,body:$body}){pullRequestReview{id state}}}","variables":{"pr":"PR_kwXXX","oid":"ANCHOR_COMMIT","body":b}}))'
+python3 -c 'import json;open("<scratch>/review-create.json","w").write(json.dumps({"query":"mutation($pr:ID!,$oid:GitObjectID!){addPullRequestReview(input:{pullRequestId:$pr,commitOID:$oid}){pullRequestReview{id state}}}","variables":{"pr":"PR_kwXXX","oid":"ANCHOR_COMMIT"}}))'
 ```
 
 ```bash
@@ -298,30 +303,9 @@ must not double-post. Report skipped ones as `skipped (already pending)`.
 
 ## 8. The review body
 
-The body is the review's own text — the summary the user rewrites before
-submitting. Keep it a starting point, not a report.
-
-One line of framing, then one bullet per finding that could not get a thread:
-
-```
-🤖 claude: <N> findings from <what produced them>.
-
-- `src/fees.ts` — <finding> (no diff line to anchor to)
-```
-
-Set it at creation (step 7a), or update an existing pending review:
-
-```bash
-python3 -c 'import json;b=open("<scratch>/body-0.md").read();open("<scratch>/review-body.json","w").write(json.dumps({"query":"mutation($rev:ID!,$body:String!){updatePullRequestReview(input:{pullRequestReviewId:$rev,body:$body}){pullRequestReview{id body}}}","variables":{"rev":"PRR_kwXXX","body":b}}))'
-```
-
-```bash
-gh api graphql --input <scratch>/review-body.json
-```
-
-**Never overwrite a body the user wrote.** If the existing pending review has a
-non-empty body that does not start with `🤖 claude:`, leave it exactly as it is
-and put your framing in the chat report instead.
+Never write it: no `body` on `addPullRequestReview`, no `updatePullRequestReview`.
+The *Finish your review* box opens empty whatever the API stored, so the user
+types their own summary there. An existing body is left exactly as it is.
 
 ## 9. Verify
 
@@ -345,9 +329,6 @@ once the review is submitted. Report `path:line` and link the PR's files tab.
 Then these blocks, each only when it applies:
 
 ```
-In the review body (no thread):
-- <finding> — <why it could not be anchored>
-
 Not posted:
 - <finding> — <why> — <recommendation>
 

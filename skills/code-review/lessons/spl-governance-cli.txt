@@ -1,0 +1,1 @@
+When a TUI diff or my fix pages or scrolls by a line count it computes itself (slice by .length), replay a string with \n, a wide/emoji char and an over-width line against Ink's own wrapping; count differing from rendered rows → flag (https://github.com/marinade-finance/spl-governance-cli/pull/21)

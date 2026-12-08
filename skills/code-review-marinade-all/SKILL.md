@@ -1,9 +1,9 @@
 ---
 name: code-review-marinade-all
-description: Find every open marinade-finance PR awaiting my review, prepare each repo under ~/marinade (clone, update the default branch, force-reset the PR branch), and open one yakuake tab per PR running the Claude command (--claude, default the current session's subscription) — this skill's --first mode for a first review, its --followup mode for a re-requested one. Skip-list repos, drafts, PRs I reacted to with 👀, docs-only PRs and PRs waiting for the author are listed, not reviewed. Ends with two tables, launched and not reviewed. The first mode reviews, gates each finding through a fresh agent and parks the survivors in a pending review only I can see; the followup mode replies to and resolves my own threads the author addressed or declined for a reason that holds. Nothing is ever submitted.
+description: Find every open marinade-finance PR awaiting my review, prepare each repo under ~/marinade (clone, update the default branch, force-reset the PR branch), and open one yakuake tab per PR running the Claude command (--claude, default the current session's subscription) — this skill's --first mode for a first review, its --followup mode for a re-requested one. Skip-list repos, drafts, PRs I reacted to with 👀, docs-only PRs and PRs waiting for the author are listed, not reviewed. Ends with three tables: launched, not reviewed, and my own open PRs with what each waits on (reply, merge, no reaction for 2+ days); --mine prints only the last. The first mode reviews, gates each finding through a fresh agent and parks the survivors in a pending review only I can see; the followup mode replies to and resolves my own threads the author addressed or declined for a reason that holds. Nothing is ever submitted.
 when_to_use: the user wants all pending marinade-finance review requests set up for review in one go; the user still reads each result, edits the pending review and submits it
 model: sonnet
-argument-hint: "[--dry-run] [--claude <cmd>] [--max <n>] | --first <pr-url> [--retro <pr-url>] | --followup <pr-url>"
+argument-hint: "[--dry-run] [--claude <cmd>] [--max <n>] | --mine | --first <pr-url> [--retro <pr-url>] | --followup <pr-url>"
 ---
 
 # Code review — all marinade PRs
@@ -11,14 +11,16 @@ argument-hint: "[--dry-run] [--claude <cmd>] [--max <n>] | --first <pr-url> [--r
 Arguments: $ARGUMENTS
 
 With `--first <pr-url>` go to **First mode**, with `--followup <pr-url>` to
-**Followup mode**. Otherwise run the launcher.
+**Followup mode**. With `--mine` run only `my_prs.py` and print only the My PRs table.
+Otherwise run the launcher.
 
 ## Launcher
 
-Run as one bash call, passing `--dry-run`, `--claude <cmd>` and `--max <n>` through when given:
+Run two bash calls in parallel, passing `--dry-run`, `--claude <cmd>` and `--max <n>` through when given:
 
 ```
 python3 ~/.claude/skills/code-review-marinade-all/review_all.py [--dry-run] [--claude <cmd>] [--max <n>]
+python3 ~/.claude/skills/code-review-marinade-all/my_prs.py
 ```
 
 `--max` caps the review Claude processes alive at once, default 7; more of them run
@@ -50,7 +52,7 @@ The docs rule and directory layout live in `review_all.py`; edit them there.
 
 ### Output
 
-One bold line: `<l> launched, <q> queued, <m> manual, <n> not reviewed, <f> failed`. Then two tables.
+One bold line: `<l> launched, <q> queued, <m> manual, <n> not reviewed, <f> failed`. Then the tables.
 Summary is one short line written from the PR title — what the PR does, no
 ticket id. PR is a markdown link `[<repo>#<n>](<url>)`.
 
@@ -68,6 +70,26 @@ Not reviewed (`QUEUED`, `NOT-REVIEWED`, `FAILED`), `QUEUED` rows first with Reas
 A `WARN` in a launched row's detail (default branch not fast-forwarded) goes
 into its Mode cell. A `MANUAL` row's Mode cell is `TODO (manual, <detail>)`, its
 Tab / directory cell `—`.
+
+### My PRs
+
+`my_prs.py` prints a JSON list of my open PRs in the org, most urgent first. `status`:
+
+- `REPLY` — an unresolved thread whose last comment is not mine, a human reply on a resolved
+  thread, or a human PR comment or review body newer than my last comment. Bots count in
+  threads only; their replies on resolved threads, PR comments and review bodies do not.
+- `CHANGES` — changes requested, nothing left to answer.
+- `MERGE` — approved; `action` names a blocker such as failing checks or conflicts.
+- `STALE` — nobody, bots included, reacted for 2+ days since it was opened or marked ready.
+- `WAITING` — waiting for reviewers. `DRAFT` — a draft.
+
+GitHub has no resolve time, so a human reply on a thread I resolved stays `REPLY` until I
+answer it. The table goes after the two launcher tables, Summary written as above:
+
+| PR | Summary | State | Needed |
+|----|---------|-------|--------|
+
+State is the `status`, Needed is the `action`. A failed run is a blocker; the review tables still print.
 
 No `QUEUED` row → nothing after the tables. Otherwise ask with AskUserQuestion:
 "<q> reviews queued. Exit Claude in finished review tabs, then continue?" — options `Continue` and `Stop`. On `Continue` run the launcher again
