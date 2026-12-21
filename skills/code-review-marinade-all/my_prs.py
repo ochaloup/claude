@@ -19,6 +19,7 @@ query($ids: [ID!]!) {
     ... on PullRequest {
       number title url isDraft createdAt reviewDecision mergeStateStatus
       repository { name }
+      reactions(content: EYES, first: 100) { nodes { user { login } } }
       timelineItems(itemTypes: [READY_FOR_REVIEW_EVENT], last: 1) { nodes { ... on ReadyForReviewEvent { createdAt } } }
       reviews(last: 100) { nodes { author { login __typename } state body submittedAt } }
       comments(last: 100) { nodes { author { login __typename } createdAt } }
@@ -73,6 +74,8 @@ def classify(pr, me, now):
     ready = pr["timelineItems"]["nodes"]
     since = datetime.datetime.fromisoformat((ready[-1]["createdAt"] if ready else pr["createdAt"]).replace("Z", "+00:00"))
     age = (now - since).days
+    if any((r["user"] or {}).get("login") == me for r in pr["reactions"]["nodes"]):
+        return "PARKED", "parked (my 👀 on the description)"
     if pr["isDraft"]:
         return "DRAFT", "finish draft"
     if open_threads or new_top:
@@ -98,7 +101,7 @@ def graphql(query, variables):
 
 
 def main():
-    found = graphql(SEARCH, {"q": "is:pr is:open author:@me org:" + ORG})
+    found = graphql(SEARCH, {"q": "is:pr is:open archived:false author:@me org:" + ORG})
     ids = [n["id"] for n in found["search"]["nodes"]]
     if found["search"]["issueCount"] > len(ids):
         raise SystemExit("more than %d open PRs; paging not implemented" % len(ids))
@@ -106,7 +109,7 @@ def main():
     with concurrent.futures.ThreadPoolExecutor() as pool:
         prs = [pr for d in pool.map(lambda c: graphql(DETAIL, {"ids": c}), chunks) for pr in d["nodes"]]
     me, now = found["viewer"]["login"], datetime.datetime.now(datetime.timezone.utc)
-    order = ["REPLY", "CHANGES", "MERGE", "STALE", "WAITING", "DRAFT"]
+    order = ["REPLY", "CHANGES", "MERGE", "STALE", "WAITING", "DRAFT", "PARKED"]
     rows = []
     for pr in prs:
         status, action = classify(pr, me, now)

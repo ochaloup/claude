@@ -1,6 +1,6 @@
 ---
 name: show-me
-description: Draw a flow, a structure or a change as a plain-ASCII diagram in the terminal instead of describing it in prose. Draws a free-text topic, or with --base what a branch changed (added/removed/changed boxes marked). Every box names something real that was read; unverified parts are marked. Use when the user runs /show-me or says "show me", and as the embedded diagram step chained from the code-review skill.
+description: Draw a flow, a structure or a change as a plain-ASCII diagram in the terminal instead of describing it in prose. Draws a free-text topic, or with --base what a branch changed (added/removed/changed boxes marked). Every box names something real that was read; unverified parts are marked. Use when the user runs /show-me or says "show me".
 when_to_use: the answer has a shape — a flow, a call chain, a before/after, a component layout — and prose would make the reader rebuild it in their head
 argument-hint: "[<topic>] [--base <ref>] [--embedded]"
 ---

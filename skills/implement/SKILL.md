@@ -50,9 +50,25 @@ Run these in parallel where they are independent.
 Print a short context digest: task, repos, GEN task (or skipped), notes used
 (absolute paths), decisions already made.
 
-## 2. Gate — doubts before planning
+## 2. Gate — smallest mechanism, then doubts
 
-List every open question from step 1 that changes what gets built: conflicts
+A design proposed earlier in the conversation, even one the user approved, is a
+proposal, not a requirement. Approval of a design is not approval of its size.
+
+1. Write the problem in one line, with no mechanism in it: what fails today and
+   what must hold afterwards.
+2. Read the code path the problem runs through, yourself, before planning. Look
+   for a knob that already exists on it: a config value, an env var, a flag, a
+   pattern that is already a glob, a branch that already handles the case.
+3. Write the smallest clean change that solves the problem with that knob, with a
+   rough line count. It must keep the code and data paths clean: no hack, no
+   special case in shared code, no silent behaviour change on another path.
+4. Compare it with the proposed design. When the proposal adds more than about
+   twice the lines, or adds a mechanism (new key, new alert, new branch) the
+   problem does not need, stop. Show both with line counts and what each gives
+   up, recommend one, and wait for the user.
+
+Then list every open question from step 1 that changes what gets built: conflicts
 between the GEN task, the notes and the conversation; requirements with two
 readings; anything the conversation left undecided.
 
@@ -79,9 +95,13 @@ Detailed IMPLEMENTATION plan required — not a design sketch. Every step must
 name the files and functions it changes, the tests that cover it, and the
 command that verifies it. Each step must be small enough to be one commit.
 Task: <task in the user's terms>
+Problem: <the one-line problem from step 2, no mechanism>
+Smallest known change: <step 2's mechanism and line count — beat it or use it>
 Done means: <acceptance criteria — GEN asks if any>
 Repos: <absolute paths>
-Decided already: <decisions and user answers so far>
+Decided already: <decisions and user answers so far — outcomes, not mechanisms>
+Simplicity: if your plan is more than twice the smallest known change, return
+that as a blocking open question with both options, before any step list.
 Constraints: <constraints from conversation and notes>
 Context docs: <absolute paths of $K notes and the GEN task URL>
 ```
@@ -147,7 +167,8 @@ and ask. Do not skip ahead.
 
 A deviation from the plan (wrong assumption, missing API, a better local fix)
 is noted as it happens. A deviation that changes behaviour goes to the user
-before the step is committed.
+before the step is committed. So does any new field or list whose key or window
+differs from its siblings' (plan-task: "Data keeps its identity").
 
 After the last step, run the **full** test suite and lint in every touched repo.
 Compare with the baseline. A suite that could not run is reported as not run,
@@ -218,7 +239,7 @@ Print in this order:
 1. **Bold one-line outcome** — what was implemented, on which branch(es).
 2. **Commits** — `git log --oneline <default>..HEAD` per repo.
 3. **Changes under review** — from the code-review output, verbatim: the change
-   description, the design-impact block and the ASCII diagram.
+   description and the design-impact block.
 4. **Review findings** — the code-review table as it printed it, plus a column
    with the outcome: the fix-review-findings resolution, or `Deferred`.
 5. **What was fixed and how** — the fix-review-findings table, verbatim.

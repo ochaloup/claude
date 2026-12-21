@@ -1,8 +1,8 @@
 ---
 name: code-review
-description: Review this branch's changes against a base ref using git diff. Runs lean by default — your own analysis plus a parallel codex review, verified inline. When the PR or branch names a Notion task (GEN-<n>), checks the whole PR against the task's requirements and acceptance criteria, in both directions. A parallel agent states the whole PR's Problem / Core change / Goal (pr-description format), its design impact (design-impact skill) and an ASCII diagram (show-me skill); --summary drops the diagram. A second agent then judges from the base code whether the problem is real and whether a smaller fix would reach the same goal, reported as an `Approach fit` verdict. A third agent checks the code against the Goal, the PR body and the READMEs: does it do what they claim, safely, on every corner case. Heavier engines (an inline multi-agent review workflow, the topology-review skill) are opt-in via --deep / --topology / max. Assigns round-scoped IDs, persists the report through the save-plan skill, and ends with a summary table. Use when the user runs /code-review, or when the pr-review-followup skill needs a review scoped to new changes.
+description: Review this branch's changes against a base ref using git diff. Runs lean by default — your own analysis plus a parallel codex review, verified inline. When the PR or branch names a Notion task (GEN-<n>), checks the whole PR against the task's requirements and acceptance criteria, in both directions. A parallel agent states the whole PR's Problem / Core change / Goal (pr-description format) and its design impact (design-impact skill). A second agent then judges from the base code whether the problem is real and whether a smaller fix would reach the same goal (`Approach fit`), and checks the code against the Goal, the PR body and the READMEs: does it do what they claim, safely, on every corner case (`Goal check`). Heavier engines (an inline multi-agent review workflow, the topology-review skill) are opt-in via --deep / --topology / max. Assigns round-scoped IDs, persists the report through the save-plan skill, and ends with a summary table. Use when the user runs /code-review, or when the pr-review-followup skill needs a review scoped to new changes.
 when_to_use: reviewing branch/uncommitted work against a base ref; for reviewer feedback on an open PR use pr-review instead
-argument-hint: "[--base <ref>] [--deep] [--topology] [max] [--summary]"
+argument-hint: "[--base <ref>] [--deep] [--topology] [max]"
 ---
 
 # Code Review
@@ -175,11 +175,11 @@ The description is the PR block of the `pr-description` skill, steps 4-5: Proble
 Core change, Goal, then bullets. It always covers the whole PR — `PR_RANGE` is
 `origin/<baseRefName>...HEAD` from the `gh pr view` call, or the base ref when there is
 no PR — so a scoped run from pr-review-followup still states the PR's purpose. The
-design-impact and diagram parts stay on `<BASE_REF>`, the slice under review.
+design-impact part stays on `<BASE_REF>`, the slice under review.
 
-The same agent also runs the `design-impact` and `show-me` skills. Resolve the absolute
-`SKILL.md` paths of `pr-description`, `design-impact` and `show-me`, which sit next to
-this skill's directory, and substitute them.
+The same agent also runs the `design-impact` skill. Resolve the absolute `SKILL.md`
+paths of `pr-description` and `design-impact`, which sit next to this skill's
+directory, and substitute them.
 
 Kick it off right after the `gh pr view` call in Task conformance, alongside codex:
 
@@ -194,9 +194,7 @@ Agent({ subagent_type: "Explore",
                  net effect of the whole PR. Problem says what is wrong or missing at base,
                  not what the PR adds. No findings, no verdicts, no praise. Then read
                  <DESIGN_IMPACT_SKILL_MD> and follow it with `--base <BASE_REF> --embedded`.
-                 Then read <SHOW_ME_SKILL_MD> and follow it with `--base <BASE_REF>
-                 --embedded`, drawing what the design-impact block names. Return three parts
-                 in order: PR block, design-impact block, diagram block." })
+                 Return two parts in order: PR block, design-impact block." })
 ```
 
 This is the shape the PR block must come back in:
@@ -210,18 +208,17 @@ This is the shape the PR block must come back in:
 - Exit non-zero when any export failed, so the scheduler retries it
 ```
 
-**With `--summary`** drop the show-me step from the prompt and return two parts, PR
-block and design-impact block.
-
 If the agent is unavailable or errors, write its parts yourself from the diff you
 already read, following the skills. They are never skipped, and never retried with a
 second agent.
 
-## Approach check — always, after the description
+## Approach and goal check — always, after the description
 
-The other engines ask whether the code is right. This asks whether it is the right
-code: is the Problem real at base, and would a smaller change reach the same Goal?
-A cold agent judges it, so your own reading of the diff does not anchor the verdict.
+The other engines ask whether the code is right. This asks two other questions, from a
+cold agent so your own reading of the diff does not anchor them. Approach: is the
+Problem real at base, and would a smaller change reach the same Goal? Goal: does the
+code do what the PR says it does — every claim met, on every input, without harm on
+the way? One agent answers both, because both read the same diff and the same base.
 
 Start it as soon as the description agent returns its PR block. The deep engine is
 usually still running then, so it adds no serial time. Resolve the absolute path of
@@ -229,45 +226,70 @@ the `pre-pr-design-pass` skill's `SKILL.md` and substitute it.
 
 ```
 Agent({ subagent_type: "general-purpose", model: "fable",
-        description: "Judge the PR's approach",
+        description: "Judge approach and goal",
         prompt: "Read-only: no edits, no git state changes, no GitHub writes. Every bash call
-                 is one plain command. The PR states its purpose as:
+                 is one plain command. The PR's purpose, as a reviewer summarised it:
                  <PR_BLOCK>
-                 Its diff is `git diff <PR_RANGE>`. Read <PRE_PR_DESIGN_PASS_SKILL_MD>, sections
-                 'Read the base, not the diff', 'Two constraints that bind harder than the
-                 goal' and '4. Design lenses', and apply them as a reviewer. Read the base
-                 version of each touched file with `git show <PR_BASE>:<path>`. Answer two
-                 questions. 1: does the base code show the Problem — cite file:line? 2: does
-                 a smaller change reach the same Goal — reusing a base mechanism, touching
-                 fewer places, one mechanism instead of two? Everything the Goal names is a
-                 fixed constraint; never trade it for a smaller diff. Return line 1 exactly:
-                 `Approach fit: SOUND|SIMPLER EXISTS|PROBLEM UNCLEAR — <one sentence>`.
-                 SIMPLER EXISTS adds: the alternative in 1-3 sentences, the base file:line it
-                 reuses, the diff parts it replaces and a rough line count saved. PROBLEM
-                 UNCLEAR adds: what in the base contradicts the Problem or fails to show it.
-                 Answer SOUND unless the alternative is clearly smaller and equally correct." })
+                 The author's PR body: <PR_BODY or 'none'>
+                 The diff is `git diff <PR_RANGE>`. Read the base version of each touched file
+                 with `git show <PR_BASE>:<path>`.
+                 PART A, approach. Read <PRE_PR_DESIGN_PASS_SKILL_MD>, sections 'Read the base,
+                 not the diff', 'Two constraints that bind harder than the goal' and '4. Design
+                 lenses', and apply them as a reviewer. Answer two questions. 1: does the base
+                 code show the Problem — cite file:line? 2: does a smaller change reach the same
+                 Goal — reusing a base mechanism, touching fewer places, one mechanism instead
+                 of two? Everything the Goal names is a fixed constraint; never trade it for a
+                 smaller diff. Answer SOUND unless the alternative is clearly smaller and
+                 equally correct.
+                 PART B, goal. Run `git diff --name-only <PR_RANGE>`, then read README*.md at the
+                 repo root and in every directory of a changed file and its parents. Collect the
+                 claims: the Goal, each PR-body statement of behaviour, each README passage on
+                 the changed behaviour. Then judge the code, citing file:line:
+                 1. Coverage — each claim is done by the code, on the path that runs in production.
+                 2. Corner cases — inputs and states where a claim stops holding: empty, zero,
+                    max, null, duplicates, concurrent callers, retry or restart midway, partial
+                    failure, first run with no stored state, data written by the old version.
+                 3. Safety — harm the change can do on the way to its goal: lost or duplicated
+                    data or funds, an action run twice, inconsistent state left on failure,
+                    wider access.
+                 4. Clarity — a reader cannot find where the goal is done: it is spread, named
+                    for something else, or hidden behind a non-obvious invariant with no comment.
+                 5. Drift — a README or PR-body statement the diff makes false, or a behaviour
+                    change an operator needs that no README mentions.
+                 Report only defects tied to a claim. Every candidate needs a concrete scenario:
+                 the input or state, and the wrong outcome.
+                 Return line 1 exactly: `Approach fit: SOUND|SIMPLER EXISTS|PROBLEM UNCLEAR —
+                 <one sentence>`. SIMPLER EXISTS adds: the alternative in 1-3 sentences, the base
+                 file:line it reuses, the diff parts it replaces and a rough line count saved.
+                 PROBLEM UNCLEAR adds: what in the base contradicts the Problem or fails to show
+                 it. Then the line `Goal check: MET|GAPS — <n> candidates, <one sentence>`, then
+                 one line per candidate: `P<1-3> | <file:line> | <claim broken> | <scenario> |
+                 <suggested fix>`. P1: the Goal fails on a path that runs, or safety harm. P2: a
+                 corner case a real caller reaches. P3: clarity and drift." })
 ```
 
 `<PR_BASE>` is `origin/<baseRefName>`, or the base ref when there is no PR.
 
-The `Approach fit` line always goes into the report. `SIMPLER EXISTS` and `PROBLEM
-UNCLEAR` also become a P2 candidate, engine `approach`, anchored at the core change's
-`file:line`. Its failure scenario is the cost: the code and mechanisms the PR adds
-that the alternative avoids, or the base evidence the Problem lacks. It goes through
-the verification ladder like any other candidate.
+The `Approach fit` and `Goal check` lines always go into the report. `SIMPLER EXISTS`
+and `PROBLEM UNCLEAR` also become a P2 candidate, engine `approach`, anchored at the core
+change's `file:line`. Its failure scenario is the cost: the code and mechanisms the PR
+adds that the alternative avoids, or the base evidence the Problem lacks. Each goal
+candidate line becomes a candidate with engine `goal`. All go through the verification
+ladder like any other candidate; survivors then go through the design re-check.
 
 If the agent is unavailable or errors, write `Approach fit: not judged (<reason>)` and
-go on. Never fill the verdict in yourself — it would be anchored on your review.
+`Goal check: not run (<reason>)` and go on. Never fill them in yourself — they would be
+anchored on your review.
 
 ### Design re-check — after verification
 
 `Approach fit` judges the PR's design before any finding exists, so `SOUND` can sit
 above a finding that undoes a design property. Once the ladder has run, send the
-surviving findings back to the same approach agent with SendMessage — it already holds
-the base, so this is one turn, not a new agent:
+surviving findings back to the same approach-and-goal agent with SendMessage — it
+already holds the base, so this is one turn, not a new agent:
 
 ```
-SendMessage({ to: "<approach agent id>", summary: "Classify findings by design level",
+SendMessage({ to: "<approach-and-goal agent id>", summary: "Classify findings by design level",
   message: "These findings survived verification, one per line: <ID> | <file:line> |
             <claim> | <failure scenario>. For each, against the base you read, rule:
             DESIGN — the PR removes a property the base guaranteed (self-healing,
@@ -283,55 +305,6 @@ Each finding carries its level into the report and table. A correction replaces 
 claim or failure scenario it contradicts, everywhere the finding is written. The
 restated `Approach fit` line replaces the first one. Agent unavailable → level
 `not judged` on every finding.
-
-## Goal check — always, after the description
-
-The approach check asks whether this is the right code. This asks whether the code
-does what the PR says it does: every claim met, on every input, without harm on the way.
-It is judged against the stated intent, not against the diff's own logic, so a cold agent
-runs it.
-
-Start it together with the approach agent, as soon as the description agent returns its
-PR block.
-
-```
-Agent({ subagent_type: "general-purpose", model: "fable",
-        description: "Check code against goal",
-        prompt: "Read-only: no edits, no git state changes, no GitHub writes. Every bash call
-                 is one plain command. The PR's purpose, as a reviewer summarised it:
-                 <PR_BLOCK>
-                 The author's PR body: <PR_BODY or 'none'>
-                 The diff is `git diff <PR_RANGE>`. Run `git diff --name-only <PR_RANGE>`, then
-                 read README*.md at the repo root and in every directory of a changed file and
-                 its parents. Collect the claims: the Goal, each PR-body statement of behaviour,
-                 each README passage on the changed behaviour. Then judge the code, citing
-                 file:line:
-                 1. Coverage — each claim is done by the code, on the path that runs in production.
-                 2. Corner cases — inputs and states where a claim stops holding: empty, zero,
-                    max, null, duplicates, concurrent callers, retry or restart midway, partial
-                    failure, first run with no stored state, data written by the old version.
-                 3. Safety — harm the change can do on the way to its goal: lost or duplicated
-                    data or funds, an action run twice, inconsistent state left on failure,
-                    wider access.
-                 4. Clarity — a reader cannot find where the goal is done: it is spread, named
-                    for something else, or hidden behind a non-obvious invariant with no comment.
-                 5. Drift — a README or PR-body statement the diff makes false, or a behaviour
-                    change an operator needs that no README mentions.
-                 Report only defects tied to a claim. Whether a smaller change exists is out of
-                 scope. Every candidate needs a concrete scenario: the input or state, and the
-                 wrong outcome. Return line 1 exactly: `Goal check: MET|GAPS — <n> candidates,
-                 <one sentence>`. Then one line per candidate: `P<1-3> | <file:line> | <claim
-                 broken> | <scenario> | <suggested fix>`. P1: the Goal fails on a path that
-                 runs, or safety harm. P2: a corner case a real caller reaches. P3: clarity and
-                 drift." })
-```
-
-The `Goal check` line always goes into the report. Each candidate line becomes a
-candidate with engine `goal` and goes through the verification ladder like any other;
-survivors then go through the design re-check.
-
-If the agent is unavailable or errors, write `Goal check: not run (<reason>)` and go on.
-Never fill it in yourself — it would be anchored on your review.
 
 ## Parallel codex review
 
@@ -415,7 +388,7 @@ export const meta = {
   description: 'Fan out review dimensions over a diff, then adversarially verify each finding',
   phases: [
     { title: 'Review', detail: 'one finder per review dimension', model: 'sonnet' },
-    { title: 'Verify', detail: 'skeptics try to refute each pooled candidate', model: 'fable' },
+    { title: 'Verify', detail: 'skeptics try to refute each pooled candidate', model: 'sonnet' },
   ],
 }
 
@@ -492,7 +465,7 @@ const ruled = await parallel(pooled.map(f => () =>
     `Alleged failure: ${f.failure_scenario}\n\n` +
     `Read the code at current HEAD, locating it by symbol rather than by the line above. Hunt for what kills the claim: an upstream validation, a schema constraint, a type, a caller-side invariant that makes the scenario impossible — that is the commonest refutation. Then check that some caller can actually reach the failing input.\n\n` +
     `REFUTED if the reasoning does not survive contact with the code. CONFIRMED if the defect is real and the scenario holds. PLAUSIBLE only when the reasoning stands but the code at hand cannot settle it. Default to REFUTED when uncertain.`,
-    { label: `verify:${f.dimension}#${i + 1}`, phase: 'Verify', schema: VERDICT, effort, model: i === 0 ? 'fable' : 'sonnet' }
+    { label: `verify:${f.dimension}#${i + 1}`, phase: 'Verify', schema: VERDICT, effort, model: 'sonnet' }
   ))).then(votes => {
     const cast = votes.filter(Boolean)
     if (!cast.length) return null
@@ -630,7 +603,7 @@ already verified — keep their verdict and skip them here.
 2. **Verify each remaining candidate inline, in this context** — re-read the
    relevant code and argue against the candidate. Do not spawn verifier subagents;
    you already have the files in context and a subagent would re-read them from
-   cold. **The default path spawns no subagent except the change-description, approach and goal ones.**
+   cold. **The default path spawns no subagent except the change-description and approach-and-goal ones.**
    Only under `--deep` or
    `max`, and only when there are more than 8 unverified candidates, delegate to at
    most 4 parallel subagents.
@@ -710,11 +683,9 @@ After `save-plan` reports the saved file path, print, in this order and nothing 
    in the shape shown in the section above. Trim any preamble the agent added.
    Directly under it, the `Approach fit:` and `Goal check:` lines.
 2. The agent's design-impact block, verbatim.
-3. The agent's diagram block, or its `Diagram: none` line, verbatim. Omitted under
-   `--summary`.
-4. The absolute saved-file path from step 2, on its own line.
-5. The table. No prose after it.
-6. If a PR exists, `PR: <full PR URL>` on its own line, as the **last** output.
+3. The absolute saved-file path from step 2, on its own line.
+4. The table. No prose after it.
+5. If a PR exists, `PR: <full PR URL>` on its own line, as the **last** output.
 
 The table rows, in this order:
 1. Every carried-forward prior finding still unaddressed (STILL_PRESENT /
@@ -741,8 +712,8 @@ Table columns:
 The chapter body is ordered as:
 
 0. **Changes under review** — the agent's parts: PR block, then the `Approach fit:`
-   line with any detail the approach agent returned, the `Goal check:` line, design-impact block, and the
-   diagram unless `--summary`.
+   line with any detail the approach-and-goal agent returned, the `Goal check:` line and the
+   design-impact block.
 1. **Compound review** (first, primary) — your verified findings with the findings
    of whichever other engines ran folded in. Each finding uses its `<ID>` and
    carries its verdict and level. Note the engine that earned it (e.g. `codex`, `deep`,

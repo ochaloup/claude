@@ -172,10 +172,15 @@ This reviews only the changes made **after** your last review, applying all
 standard code-review objectives (logical flaws, regression risk, data correctness,
 dead code, code quality, simplification, reusability, security, config consistency).
 
-When `REVIEW_BASE..HEAD` is empty, skip the scoped review and 3a, but never the
-whole-PR parts: run code-review's "Change description" (with `--summary`) and
-"Approach check" sections yourself, with `PR_RANGE` = `<REMOTE>/<BASE_BRANCH>...HEAD`. Their PR block and
-`Approach fit:` line go into the report as on any other run.
+When `REVIEW_BASE..HEAD` is empty, skip the scoped review and 3a. The PR has not
+changed, so reuse the whole-PR parts from the last saved review instead of running
+agents again. Give the `locator` agent this task: from the newest file matching
+`*--<HEAD_BRANCH>--pr-<PR_NUMBER>*REVIEW*.md` under `$SAVE_PLAN_PATH`, return verbatim
+the last **Changes under review** section: the PR block, the `Approach fit:` line and
+the `Goal check:` line. They go into the report as on any other run, marked
+`(from <file>)`. No saved file, or no such section in it → run code-review's "Change
+description" and "Approach and goal check" sections yourself, with `PR_RANGE` =
+`<REMOTE>/<BASE_BRANCH>...HEAD`.
 
 ### 3a. Light backwards-check
 

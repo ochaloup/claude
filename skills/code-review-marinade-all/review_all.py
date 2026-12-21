@@ -134,7 +134,7 @@ def launch(workdir, claude, prompt, title):
     tid = run(["qdbus6", "org.kde.yakuake", "/yakuake/sessions", "terminalIdsForSessionId", sid]).stdout.strip().split(",")[0]
     run(["qdbus6", "org.kde.yakuake", "/yakuake/tabs", "setTabTitle", sid, title])
     run(["qdbus6", "org.kde.yakuake", "/yakuake/sessions", "runCommandInTerminal", tid,
-         "cd %s && %s '%s'" % (shlex.quote(workdir), claude, prompt)])
+         "cd %s && %s --model sonnet --effort high '%s'" % (shlex.quote(workdir), claude, prompt)])
 
 
 def main():

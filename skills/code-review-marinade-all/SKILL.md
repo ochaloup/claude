@@ -29,6 +29,7 @@ the machine out of memory. Reviews already running count, found by their command
 `--claude` is the shell command typed into each tab, e.g. `claude-work`
 or `CLAUDE_CONFIG_DIR=~/.claude-x claude`. Quote it as one argument. Default: the current
 session's subscription, i.e. `claude` with this session's `CLAUDE_CONFIG_DIR` when set.
+Every tab runs with `--model sonnet --effort high`; Fable stays on the subagents that ask for it.
 
 It prints a JSON list, one row per PR found by
 `review-requested:@me org:marinade-finance`. `status` is one of:
@@ -54,7 +55,7 @@ The docs rule and directory layout live in `review_all.py`; edit them there.
 
 One bold line: `<l> launched, <q> queued, <m> manual, <n> not reviewed, <f> failed`. Then the tables.
 Summary is one short line written from the PR title — what the PR does, no
-ticket id. PR is a markdown link `[<repo>#<n>](<url>)`.
+ticket id. PR is the full URL as plain text, never a markdown link.
 
 Launched (`LAUNCHED`, `READY`, `OPEN`, `MANUAL`):
 
@@ -73,7 +74,7 @@ Tab / directory cell `—`.
 
 ### My PRs
 
-`my_prs.py` prints a JSON list of my open PRs in the org, most urgent first. `status`:
+`my_prs.py` prints a JSON list of my open PRs in the org, archived repos skipped, most urgent first. `status`:
 
 - `REPLY` — an unresolved thread whose last comment is not mine, a human reply on a resolved
   thread, or a human PR comment or review body newer than my last comment. Bots count in
@@ -82,6 +83,7 @@ Tab / directory cell `—`.
 - `MERGE` — approved; `action` names a blocker such as failing checks or conflicts.
 - `STALE` — nobody, bots included, reacted for 2+ days since it was opened or marked ready.
 - `WAITING` — waiting for reviewers. `DRAFT` — a draft.
+- `PARKED` — my 👀 reaction on the PR description; overrides every other state, listed last.
 
 GitHub has no resolve time, so a human reply on a thread I resolved stays `REPLY` until I
 answer it. The table goes after the two launcher tables, Summary written as above:
@@ -99,12 +101,13 @@ with the same arguments and print its output the same way; on `Stop`, stop.
 
 Runs inside a launched tab for a PR I have not reviewed yet.
 
-0. **Checkout check.** Run `gh pr view <pr-url> --json headRefOid` and `git rev-parse HEAD`
-   as two calls. Not a git repo, or the two differ → stop with one line:
+0. **Checkout check.** Run `gh pr view <pr-url> --json headRefOid,changedFiles` and
+   `git rev-parse HEAD` as two calls. Not a git repo, or the two differ → stop with one line:
    `Checkout is not the PR head (<HEAD> vs <headRefOid>) — run the launcher, or gh pr checkout <n> in the repo.`
    Never fetch, reset or check out to get past it. The same check opens Followup mode.
-1. Invoke the `code-review` skill with `--deep --summary`. Run it through its final
-   table, then continue to step 2 in the same turn.
+1. Invoke the `code-review` skill, with `--deep` only when `changedFiles` is over 10;
+   smaller PRs get its lean review. Run it through its final table, then continue to
+   step 2 in the same turn.
 2. **Gate.** The review decided which findings are real; this re-checks which are
    worth a comment, from a cold context that never saw the review's reasoning. Write
    the findings to `<scratch>/gate-input.md` with the Write tool, one block each: ID,

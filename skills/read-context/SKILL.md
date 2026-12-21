@@ -70,7 +70,8 @@ unrelated tasks; if no task fits this work, say so in one line and move on.
    scratchpad and run `bash <script>` with `run_in_background`. Print a marker after each
    step so the result is easy to grep:
    - Rust: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
-     `cargo test` (use the packages the plan's "done means" names).
+     `cargo test` (use the packages the plan's "done means" names). `-p` takes the `[package] name`
+     from the crate's `Cargo.toml`, never the directory name.
    - TypeScript: `pnpm lint` (not `pnpm fix` — this skill is read-only), then `pnpm test`.
    When it completes, grep the output file for the markers, `test result`, `FAILED` and `error`.
 2. Map each plan step and each review finding to a commit. Commit messages often name them.

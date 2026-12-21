@@ -108,12 +108,16 @@ this task:
 > Run the command. Drop `reviewThreads.nodes` entries where `isResolved` is true —
 > that field only, nothing else. Return every remaining record verbatim: channel,
 > id, author login, path, line, isOutdated, url, and the full body text unchanged.
-> Never truncate a body — the ask is often in its last sentence.
-> Lead with the ledger line.
+> Never truncate a body — the ask is often in its last sentence. A long bot body
+> (CodeRabbit, Copilot HTML) is no exception: strip HTML tags and comments, keep
+> all its text, never describe it instead.
+> Lead with the ledger line, and name every record whose body you did not return whole.
 
 Check its ledger arithmetic before going on: threads seen minus resolved must equal
 threads returned. If it does not, run the query yourself and do not use the agent's
-output.
+output. A body left out, or replaced by a description of it, does not fail the
+ledger: fetch just that node yourself with
+`gh api graphql -f query='query($id: ID!) { node(id: $id) { ... on PullRequestReview { body } ... on IssueComment { body } } }' -F id=<node id>`.
 
 Fall back to running it inline when the agent is unavailable or the ledger fails.
 

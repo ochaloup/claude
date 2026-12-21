@@ -1,0 +1,1 @@
+When a diff adds DB tests that call `empty_client(schema)`, check each new test ends with `DROP SCHEMA {schema} CASCADE` as the other new tests in the same PR do (cluster_stats_sql.rs); a new test file with no drop while its PR siblings drop → flag P3 (https://github.com/marinade-finance/delegation-strategy-2/pull/331)

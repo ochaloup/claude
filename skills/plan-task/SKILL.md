@@ -97,6 +97,12 @@ Constraints that are not negotiable while planning:
 
 - Reuse over addition. If the base already offers the mechanism, the plan uses it.
 - One mechanism per concept. Two ways to do the same thing is a defect in the plan.
+- Data keeps its identity. A new field or list takes the meaning its response and
+  parameters already have, keyed like its siblings. In `/cluster-stats?epochs=N`, every
+  list covers the N newest epochs. A new list that quietly counts from "the newest
+  epoch with data" gives one parameter two meanings. Key new data the same way, by
+  epoch, account or window, and let the consumer match by key. Never pair it with a
+  derived "latest available" value. Name each new field's key and window in the plan.
 - The smallest change that solves the stated problem. Nothing speculative, no
   configurability nobody asked for.
 - Every step ends in something checkable. "Add validation" is not a step;

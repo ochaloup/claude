@@ -256,6 +256,11 @@ word in the report — that is a result, not a gap.
    test. Each item is individually justified by the one before it, which is exactly
    why hunk-level review clears the whole chain. Judge the root decision against
    the full cascade, and price the cascade rather than the leaf.
+9. **Data identity.** For each new field, list or query parameter: is it keyed and
+   windowed like its siblings in the same response? A value that reads "the newest
+   epoch with data" inside a response whose parameter means "the N newest epochs"
+   gives one parameter two meanings. A derived "latest" value paired with per-epoch
+   data is the same defect. Key it like the rest and let the consumer match by key.
 
 **Evidence rule.** Every finding must either cite the concrete existing thing to
 reuse — `path:line` at the base ref, quoted — or be a pure-deletion proposal with
