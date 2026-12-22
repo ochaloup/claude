@@ -130,10 +130,10 @@ After `pr-review` finishes its classification, enrich each finding with:
 2. **Item kind** — tag each finding with `[INLINE-THREAD]`, `[REVIEW-BODY]`, or
    `[ISSUE-COMMENT]` so reviewers can see at a glance what channel it came from.
 
-3. **Addressed-in-discussion detection** — for PRESENT inline threads, check if a
-   later comment in the thread provides a satisfactory explanation or rebuttal.
-   If so, reclassify as `ADDRESSED_IN_DISCUSSION`. (Not applicable to
-   review-body / issue-comment items, which usually don't have replies.)
+3. **Addressed-in-discussion detection** — for every PRESENT item, check whether a
+   later comment gives a satisfactory explanation or rebuttal. Look in its thread and
+   in the discussion record (2b): authors often answer a whole round in one PR-level
+   comment. If so, reclassify as `ADDRESSED_IN_DISCUSSION` and link that comment.
 
 4. **Fix-in-new-commits correlation** — for FIXED items, check whether the fix
    appears in the new-changes diff (`REVIEW_BASE..HEAD`). If yes, note
@@ -161,7 +161,30 @@ Add my review-body sub-asks from the reviews already fetched. For each item, rec
   the code, and WEAK when it defers a real defect with no follow-up. A
   `RESOLVED_SILENTLY` item whose concern is still in the code is never SOUND.
 
+An answer counts wherever it was given: check the discussion record (2b) before calling
+an item `OPEN` or `RESOLVED_SILENTLY`.
+
 This runs even when there are no new commits: a decline needs no code change.
+
+### 2b. Build the discussion record
+
+List what was already said and decided on this PR, by the author, by me or by anyone
+else. Read all three channels in full:
+
+- every inline thread with all its replies, resolved ones included, whoever opened it
+  (the 2a query without the MY_LOGIN filter)
+- every PR-level comment and every review body: the records `pr-review` fetched, before
+  its filter. That filter keeps only asks, so a summary such as "fixed in X, accepted Y,
+  Z comes in the next PR" is dropped there and is exactly what belongs here.
+
+Skip my own `PENDING` comments: nobody else has seen them. One line per statement; a
+summary comment with five bullets gives five lines:
+
+`<author> | <date> | <url> | FIXED|ACCEPTED|DEFERRED|DECLINED|RESOLVED_BY_ME|ASKED_BY_ME | <topic> | <claim or reason, quoted>`
+
+A later statement on the same topic replaces an earlier one. A claim is not proof: check
+each `FIXED` against the code. When a comment points to a decision made elsewhere
+(another PR, the task, Slack), record the link and read it if it is reachable.
 
 ## 3. Run the `code-review` skill scoped to new changes
 
@@ -257,13 +280,39 @@ either, say so in that finding's Assessment. The review owns that, not the autho
 
 Tally for the header: how many new findings trace back to prior-round fixes.
 
-### 4d. Judge on Fable
+### 4d. Check each finding against the discussion
 
-The rebuttal check in step 2 (item 3), Handling and Strategy in 2a, 4b, 4c, the
+A finding can be right about the code and still wrong for the PR: it repeats a risk the
+author accepted, or reopens a thread I resolved, without saying so. Match every finding
+of this run and every carried-forward one to the discussion record (2b) by topic, not by
+line. Record one relation:
+
+- **`NONE`** — nobody discussed it.
+- **`FOLLOW-UP`** — the topic was closed as fixed, by the author or by me, and the fix is
+  incomplete. The comment says so and names what the fix got right.
+- **`DECIDED`** — the same risk was accepted, declined or deferred. If the reason holds
+  against the code, do not raise it again: recommend resolving the thread. If it does
+  not hold, keep the finding and answer that reason.
+- **`SEPARATE`** — it touches a decided topic but is a different risk. The comment opens
+  with that difference, or it reads as reopening the decision.
+- **`REVERSAL`** — the fix undoes something I asked for or agreed to. The comment says
+  that the earlier request was mine and why it changed.
+
+Quote the statement and its URL for every relation but `NONE`. Also merge findings of
+this run that ask for the same change.
+
+Example: the author's summary said "Lighthouse floor: accepted as is". The acceptance
+covered two transactions prepared on one balance. A new finding on the same assert, that
+a route can set a delegate, is `SEPARATE`. A finding that the compute fix I had marked
+"Resolved" leaves out two costs is `FOLLOW-UP`.
+
+### 4e. Judge on Fable
+
+The rebuttal check in step 2 (item 3), Handling and Strategy in 2a, 4b, 4c, 4d, the
 conversation-item priority in step 6 and the mergeability call in Section E are
 judgments; one Fable agent makes them. Gather their data inline as above, then Write
 `<scratch>/followup-judge-input.md`: my threads with every reply (2a), PRESENT inline
-threads with their replies, my review-body sub-asks, the prior findings with
+threads with their replies, the discussion record (2b), my review-body sub-asks, the prior findings with
 file:line and Fix plan (4a), this run's findings with file:line and claim, REVIEW_BASE,
 the PR range and the repo path. Resolve the absolute path of this `SKILL.md`. Then:
 
@@ -272,7 +321,7 @@ Agent({ subagent_type: "general-purpose", model: "fable",
         description: "Judge followup items",
         prompt: "Read-only: no edits, no git state changes, no GitHub writes. Every bash call
                  is one plain command. Read <scratch>/followup-judge-input.md. Read <SKILL_MD>
-                 step 2 item 3, 2a, 4b, 4c, step 6 priority and Section E, and apply them at
+                 step 2 item 3, 2a, 4b, 4c, 4d, step 6 priority and Section E, and apply them at
                  HEAD in <repo>. Return one line per judgment:
                  `<item or ID> | <field> | <value> | <one-sentence reason with file:line>`,
                  then last: `Mergeability: CLOSER|ANOTHER ROUND — <one sentence>`." })
@@ -367,6 +416,7 @@ Original comment: <verbatim quote of the single sub-ask, plus 1-2 sentences of c
 Latest reply: <summary of last comment, if any>           (INLINE-THREAD only)
 Current code / state: <relevant lines, or repo state checked>
 Origin: <fix for <prior ID> — cheaper substitute|incomplete attempt | new | pre-existing>   (from step 4c)
+Discussion: <NONE | FOLLOW-UP | DECIDED | SEPARATE | REVERSAL> — <quote, URL>   (from step 4d)
 Assessment: <why classified this way>
 Fix plan: <concrete change, or "None — resolve thread" / "Decline">
 ```
@@ -382,6 +432,7 @@ Category: <objective name>
 File: <path>, lines <start>-<end>
 Permalink: <full clickable URL>
 Origin: <fix for <prior ID> — cheaper substitute|incomplete attempt | new | pre-existing>   (from step 4c)
+Discussion: <NONE | FOLLOW-UP | DECIDED | SEPARATE | REVERSAL> — <quote, URL>   (from step 4d)
 Issue: <description>
 Suggested fix: <concrete fix>
 ```
@@ -401,6 +452,7 @@ with current code re-check notes.
 File: <path>, line <N>
 Original finding: <one-paragraph recap from prior MD>
 Current code: <relevant lines>
+Discussion: <NONE | FOLLOW-UP | DECIDED | SEPARATE | REVERSAL> — <quote, URL>   (from step 4d)
 Assessment: <why still present / why uncertain>
 Fix plan: <unchanged or updated fix plan>
 ```
@@ -454,6 +506,7 @@ Table columns:
   - Section A items: `PRESENT`, `ADDRESSED_IN_DISCUSSION`, `OUTDATED`, `UNCERTAIN`, or `STILL_PRESENT (Rn)`.
   - Section B/C items: short recommendation (≤ 80 chars).
   - Section D items: `STILL_PRESENT (Rn)` or `UNCERTAIN (Rn)`.
+  - Any item whose Discussion is not `NONE`: append the relation, e.g. ` [DECIDED]`.
 
 ### Fix-lineage block
 

@@ -187,6 +187,10 @@ Treat each channel as follows:
   thread. Keep entries with non-empty `body` that ask a question or request a
   change. Skip pure status pings / chitchat.
 
+A skipped review body or comment that says what was fixed, accepted, declined or
+deferred is not an item, but it is evidence: one PR-level comment often answers many
+threads at once. Use it when classifying in step 7.
+
 Paginate if there are more than 100 of any node.
 
 ## 7. Check each item against current code
@@ -225,6 +229,10 @@ Classify each item:
 - FIXED — concern is gone from current code
 - PRESENT — concern is still there
 - UNCERTAIN — cannot determine; explain why
+
+Before settling on PRESENT, check whether a comment in any channel already answers the
+item. If one does, name it with its URL in the reason, and let the fix plan say whether
+its argument holds against the code. A claim of "fixed" is not proof; the code is.
 
 Classify every item regardless of tone or apparent importance — nitpicks and
 style comments count too. Treat review-body comments and issue comments with the

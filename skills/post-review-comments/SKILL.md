@@ -220,6 +220,12 @@ costs.
 - Names no local repository state. No "not yet pushed", "uncommitted", no branch
   mechanics. Write it as if the code is already what the PR shows, because from
   the reader's side it is.
+- A finding on a topic already discussed on the PR says how it relates, in its first
+  words: "Follow-up to the thread we resolved: …", "This is separate from the X you
+  accepted: …". Take the relation from the report's `Discussion:` line. With no such
+  line, read the PR-level comments, review bodies and all threads first, resolved ones
+  included. Skip a finding whose risk was already accepted for a reason that holds, and
+  list it under `Not posted`.
 - No finding IDs in the body. `R1#3-P1` means nothing to a PR reader; the chat
   report carries the mapping.
 - A low-priority point may open `🤖 claude: nit — …`; a code-style point always does.
