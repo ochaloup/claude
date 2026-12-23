@@ -7,9 +7,18 @@ rows = [line.split() for line in open(sys.argv[1]) if line.strip()]
 cache = {}
 
 
+def api(path):
+    return subprocess.run(["gh", "api", path], capture_output=True, text=True)
+
+
 def state(repo, num):
-    r = subprocess.run(["gh", "api", f"repos/{repo}/issues/{num}"], capture_output=True, text=True)
-    cache[(repo, num)] = json.loads(r.stdout)["state"].upper() if r.returncode == 0 else "ERR:" + r.stderr.strip()[:80]
+    r = api(f"repos/{repo}/issues/{num}")
+    if r.returncode == 0:
+        cache[(repo, num)] = json.loads(r.stdout)["state"].upper()
+    elif ("HTTP 404" in r.stderr or "HTTP 410" in r.stderr) and api(f"repos/{repo}").returncode == 0:
+        cache[(repo, num)] = "GONE"
+    else:
+        cache[(repo, num)] = "ERR:" + r.stderr.strip()[:80]
 
 
 with ThreadPoolExecutor(8) as ex:

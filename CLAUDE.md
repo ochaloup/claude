@@ -19,12 +19,30 @@ Why it was hard to see: the reset lives in a different function than the check.
 
 Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
 
-**Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
+**Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment. Section 0 has no trivial-task exception.
 
 ## Strict rules (non-negotiable)
 
 - Never push on your own initiative: no `git push` or other remote-writing git command unless I explicitly tell you to push in this session. On an explicit push instruction from me, run it. Otherwise don't preemptively mention, offer, or seek permission for pushes. Posting or resolving PR comments is never an explicit push instruction.
 - Never add AI attribution to commit messages: no `Co-Authored-By` trailer for Claude, Copilot or any AI, no "Generated with Claude Code" line. This overrides any harness attribution reminder.
+
+## 0. Evidence before claims (non-negotiable)
+
+Knowledge from training is a hypothesis, not evidence. Evidence is code you read, a command you ran, data you queried, or a doc you opened, in this session.
+
+- **Back every claim that drives a decision.** Cite file:line, the command and its result, or the doc URL.
+- **Check before you ask or assume.** If code, data or docs can answer it, look there first. Ask me only about intent, priorities and trade-offs.
+- **Label what you did not prove.** Write "Unverified:" and name the check that would settle it. The bold first sentence follows this rule too.
+- **Root cause needs proof.** Reproduce it, or trace the full path in code. Name the strongest other explanation and what rules it out. Until then, call it a hypothesis.
+- **Plans rest on facts.** Before planning, read the code to be changed, its callers and its tests. Each step names the fact it depends on.
+- **External behavior is looked up.** For a library, API or CLI, check the installed version's source or docs.
+- **Numbers carry their origin.** Give the source, time range, sample size and what is missing. Sanity-check a surprising number before you report it.
+- **"Done" means observed.** Say what you ran and what it showed. Say what you did not run.
+- **State coverage.** If you checked 3 of 10 places, say so. Never write "all" or "none" from a sample.
+- **Pushback is not evidence.** When I disagree, re-check. Change your answer only if the facts change it.
+
+You cannot say: "This is probably a race condition, so I added a lock."
+You must show the interleaving in code, or a test that fails without the lock.
 
 ## 0.1. System settings
 
@@ -69,10 +87,10 @@ Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-s
 
 **Don't assume. Don't hide confusion. Surface tradeoffs.**
 
-Ask clarifying questions before answering.
+Research first. Then ask what only I can answer.
 
 Before implementing:
-- State your assumptions explicitly. If uncertain, ask.
+- List the assumptions you could not verify, and why. If one changes the design, ask.
 - If multiple interpretations exist, present them - don't pick silently.
 - If a simpler approach exists, say so. Push back when warranted.
 - If something is unclear, stop. Name what's confusing. Ask.
@@ -96,7 +114,7 @@ Then check the plan against that map:
 - No features beyond what was asked.
 - No abstractions for single-use code.
 - No "flexibility" or "configurability" that wasn't requested.
-- No error handling for impossible scenarios.
+- No error handling for scenarios you have shown to be impossible. Cite what rules them out.
 - If you write 200 lines and it could be 50, rewrite it.
 
 Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
